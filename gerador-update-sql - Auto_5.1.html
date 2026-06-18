@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador de UPDATE SQL - FREGE v5.3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --surface-3: #f3f4f6;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-soft: #475569;
+    --primary: #0f766e;
+    --primary-hover: #0d5d57;
+    --primary-soft: #ecfdf5;
+    --success: #059669;
+    --danger: #dc2626;
+    --info: #0ea5e9;
+    --warning: #f59e0b;
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 1px 3px rgba(15, 23, 42, .06);
+    --shadow: 0 4px 12px rgba(15, 23, 42, .06), 0 2px 4px rgba(15, 23, 42, .04);
+    --shadow-lg: 0 20px 40px -12px rgba(15, 23, 42, .15);
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: var(--font);
+    background: linear-gradient(135deg, #f5f7fb 0%, #eef1f7 100%);
+    min-height: 100vh;
+    padding: 32px 20px;
+    color: var(--text);
+  }
+  .container { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .card, .header, .config-panel, .output-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-sm);
+  }
+  .header {
+    background: linear-gradient(135deg, #ffffff 0%, #fafbff 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  .header h1 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .version-badge {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: normal;
+  }
+  .header p { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px; }
+  .upload-area {
+    border: 2px dashed #cbd5e1;
+    border-radius: var(--radius);
+    padding: 40px 24px;
+    text-align: center;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: all .2s ease;
+  }
+  .upload-area:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    transform: translateY(-1px);
+  }
+  .upload-area.dragover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .25);
+  }
+  .upload-area p { color: var(--text-soft); font-weight: 500; }
+  .config-section { margin-bottom: 24px; }
+  .config-section h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .table-name-row {
+    background: var(--surface-2);
+    padding: 16px;
+    border-radius: var(--radius);
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .table-name-row label {
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .table-name-row input {
+    flex: 1;
+    min-width: 250px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 0.875rem;
+    background: var(--surface);
+    transition: all .2s ease;
+  }
+  .table-name-row input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .1);
+  }
+  .table-name-row input.error-input {
+    border-color: var(--danger);
+    background-color: #fef2f2;
+  }
+  .fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .field-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    transition: background .15s ease;
+    cursor: pointer;
+  }
+  .field-checkbox:hover { background: var(--surface-3); }
+  .field-checkbox input { cursor: pointer; accent-color: var(--primary); width: 16px; height: 16px; }
+  .field-checkbox label {
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--text-soft);
+    user-select: none;
+    flex: 1;
+  }
+  .field-checkbox .auto-filled {
+    color: var(--success);
+    font-size: 0.65rem;
+    font-weight: 600;
+    background: var(--primary-soft);
+    padding: 1px 6px;
+    border-radius: 10px;
+    margin-left: 4px;
+  }
+  .select-all {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    background: var(--primary-soft);
+    border: 1px solid #a7f3d0;
+    border-radius: var(--radius-sm);
+  }
+  .select-all label {
+    font-weight: 600;
+    color: var(--primary-hover);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+  }
+  .actions-container {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+  .btn-primary, .btn-secondary, .btn-success, .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.875rem;
+    transition: all .2s ease;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+  .btn-secondary:hover { background: var(--surface-3); transform: translateY(-1px); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { background: #047857; transform: translateY(-1px); }
+  .btn-danger { background: var(--surface); color: var(--danger); border-color: #fecaca; }
+  .btn-danger:hover { background: #fef2f2; border-color: var(--danger); }
+  .sql-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sql-header .counter {
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    background: var(--surface-3);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .sql-content {
+    background: #0b1020;
+    color: #e2e8f0;
+    padding: 18px;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    max-height: 500px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .status {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .status.error   { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .status.info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+  .status.warning { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .table-info {
+    background: var(--surface-2);
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    font-size: 0.875rem;
+    color: var(--text-soft);
+    border: 1px solid var(--border);
+    display: none;
+  }
+  .auto-fields-info {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    font-size: 0.8125rem;
+    border-left: 3px solid #f59e0b;
+    display: none;
+  }
+  .option-toggle {
+    background: var(--surface-2);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    border: 1px solid var(--border);
+  }
+  .option-toggle label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .option-toggle label input[type="checkbox"]:disabled + span {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .warning-message {
+    background: #fef2f2;
+    color: #dc2626;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    border-left: 4px solid #dc2626;
+    font-size: 0.875rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .warning-message::before {
+    content: "⚠️";
+    font-size: 1.1rem;
+  }
+  .stats-panel {
+    background: var(--surface-2);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    display: none;
+  }
+  .stats-panel span {
+    font-weight: 600;
+    color: var(--primary);
+  }
+  .hidden-file-input {
+    display: none;
+  }
+  .empty-fields-message {
+    text-align: center;
+    padding: 30px 20px;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+  .empty-fields-message span {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 10px;
+  }
+  .auto-fill-badge {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 0.6rem;
+    font-weight: 600;
+    padding: 1px 8px;
+    border-radius: 10px;
+    margin-left: 6px;
+  }
+  @media (max-width: 640px) {
+    body { padding: 16px 12px; }
+    .table-name-row { flex-direction: column; align-items: stretch; }
+    .table-name-row input { min-width: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <h1>📊 Gerador de UPDATE SQL <span class="version-badge">v5.3</span></h1>
+    <p>Importe a planilha de produtos, selecione os campos para SET e WHERE, e gere comandos UPDATE automaticamente.</p>
+    <div class="upload-area" id="uploadArea">
+      <p>📁 Clique ou arraste o arquivo Excel da planilha</p>
+      <p style="font-size: 0.75rem; margin-top: 8px; color: #94a3b8;">Suporta arquivos .xlsx, .xls e .csv | Todas as células são lidas como TEXTO</p>
+    </div>
+  </header>
+
+  <section class="config-panel">
+    <div class="table-info" id="tableInfo">📊 Aguardando upload da planilha...</div>
+    <div id="missingFieldsWarning" style="display: none;" class="warning-message"></div>
+    <div id="statsPanel" class="stats-panel"></div>
+    
+    <div class="table-name-row">
+      <label>🗄️ Nome da Tabela:</label>
+      <input type="text" id="tableNameInput" placeholder="ex: produtos, clientes, vendas" value="produtos">
+      <span style="font-size: 0.75rem; color: var(--text-muted);">🔒 O nome será usado no comando UPDATE (não pode ficar vazio)</span>
+    </div>
+    
+    <div class="option-toggle">
+      <label>
+        <input type="checkbox" id="enableAutoFieldsToggle">
+        <span>🔄 Sincronizar CODCST_CLASSTRIB com CODCST_IBSCBS</span>
+        <span style="color: var(--text-muted); font-size: 0.75rem;">(ℹ️ Quando marcado, atualiza CODCST_CLASSTRIB com o valor de CODCST_IBSCBS e preenche campos de alíquota automaticamente)</span>
+      </label>
+    </div>
+    
+    <div class="config-section">
+      <h3>📝 Campos para SET (serão atualizados)</h3>
+      <div class="select-all">
+        <label><input type="checkbox" id="selectAllSet"> Selecionar todos para SET</label>
+      </div>
+      <div class="fields-grid" id="setFields">
+        <div class="empty-fields-message">
+          <span>📂</span>
+          Nenhum campo disponível<br>
+          <small style="color: #94a3b8;">Carregue a planilha para ver os campos</small>
+        </div>
+      </div>
+    </div>
+    
+    <div class="config-section">
+      <h3>🔍 Campos para WHERE (condição de filtro)</h3>
+      <div class="select-all">
+        <label><input type="checkbox" id="selectAllWhere"> Selecionar todos para WHERE</label>
+      </div>
+      <div class="fields-grid" id="whereFields">
+        <div class="empty-fields-message">
+          <span>📂</span>
+          Nenhum campo disponível<br>
+          <small style="color: #94a3b8;">Carregue a planilha para ver os campos</small>
+        </div>
+      </div>
+    </div>
+    
+    <div class="actions-container">
+      <button class="btn-primary" id="generateBtn">🚀 Gerar UPDATE SQL</button>
+      <button class="btn-secondary" id="copyBtn">📋 Copiar SQLs</button>
+      <button class="btn-success" id="exportBtn">💾 Exportar SQLs</button>
+      <button class="btn-danger" id="clearBtn">🗑️ Limpar</button>
+    </div>
+  </section>
+
+  <section class="output-area">
+    <div class="sql-header">
+      <h3>📝 SQL Gerados</h3>
+      <span class="counter" id="sqlCounter">0 comandos gerados</span>
+    </div>
+    <div class="status info" id="statusMsg">⚡ Configure o nome da tabela, os campos e clique em "Gerar UPDATE SQL"</div>
+    <pre class="sql-content" id="sqlOutput">-- Nenhum SQL gerado ainda --</pre>
+  </section>
+</div>
+
+<input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display: none;">
+
+<script>
+  // ============================================
+  // Gerador de UPDATE SQL - v5.3
+  // COM PREENCHIMENTO AUTOMÁTICO DE ALÍQUOTAS
+  // ============================================
+  
+  let excelData = [];
+  let headers = [];
+  let currentTableName = 'produtos';
+  let generatedSQLs = [];
+  let isGenerating = false;
+  let originalFileName = '';
+  
+  // Estatísticas da planilha
+  let planilhaStats = {
+    totalRegistros: 0,
+    camposEncontrados: [],
+    temClasstrib: false,
+    temIbscbs: false,
+    camposAusentes: []
+  };
+  
+  // ============================================
+  // Mapeamento de alíquotas por combinação
+  // ============================================
+  const ALIQUOTAS_MAP = {
+    '200|200047': {
+      ALIQ_EFETIVA_CBS: '0.54',
+      ALIQ_CBS: '0.9',
+      REDUCAO_ALIQ_CBS: '40',
+      ALIQ_EFETIVA_IBS_UF: '0.06',
+      ALIQ_IBS_UF: '0.1',
+      REDUCAO_ALIQ_IBS_UF: '40',
+      REDUCAO_ALIQ_IBS_MUN: '40',
+      ALIQ_IBS_MUN: '0'
+    },
+    '000|000001': {
+      ALIQ_EFETIVA_CBS: '0.9',
+      ALIQ_CBS: '0.9',
+      REDUCAO_ALIQ_CBS: '0',
+      ALIQ_EFETIVA_IBS_UF: '0.1',
+      ALIQ_IBS_UF: '0.1',
+      REDUCAO_ALIQ_IBS_UF: '0',
+      REDUCAO_ALIQ_IBS_MUN: '0',
+      ALIQ_IBS_MUN: '0'
+    },
+    '410|410019': {
+      ALIQ_EFETIVA_CBS: '0',
+      ALIQ_CBS: '0',
+      REDUCAO_ALIQ_CBS: '0',
+      ALIQ_EFETIVA_IBS_UF: '0',
+      ALIQ_IBS_UF: '0',
+      REDUCAO_ALIQ_IBS_UF: '0',
+      REDUCAO_ALIQ_IBS_MUN: '0',
+      ALIQ_IBS_MUN: '0'
+    },
+    '410|410020': {
+      ALIQ_EFETIVA_CBS: '0.9',
+      ALIQ_CBS: '0.9',
+      REDUCAO_ALIQ_CBS: '0',
+      ALIQ_EFETIVA_IBS_UF: '0.1',
+      ALIQ_IBS_UF: '0.1',
+      REDUCAO_ALIQ_IBS_UF: '0',
+      REDUCAO_ALIQ_IBS_MUN: '0',
+      ALIQ_IBS_MUN: '0'
+    },
+    '410|410999': {
+      ALIQ_EFETIVA_CBS: '0.9',
+      ALIQ_CBS: '0.9',
+      REDUCAO_ALIQ_CBS: '0',
+      ALIQ_EFETIVA_IBS_UF: '0.1',
+      ALIQ_IBS_UF: '0.1',
+      REDUCAO_ALIQ_IBS_UF: '0',
+      REDUCAO_ALIQ_IBS_MUN: '0',
+      ALIQ_IBS_MUN: '0'
+    }
+  };
+  
+  // Campos de alíquota que podem ser preenchidos automaticamente
+  const CAMPOS_ALIQUOTA = [
+    'ALIQ_EFETIVA_CBS',
+    'ALIQ_CBS',
+    'REDUCAO_ALIQ_CBS',
+    'ALIQ_EFETIVA_IBS_UF',
+    'ALIQ_IBS_UF',
+    'REDUCAO_ALIQ_IBS_UF',
+    'REDUCAO_ALIQ_IBS_MUN',
+    'ALIQ_IBS_MUN'
+  ];
+  
+  // ============================================
+  // FUNÇÃO: SOMENTE O CAMPO CST PODE SER FORMATADO
+  // ============================================
+  function formatarCST(codigo) {
+    if (codigo === undefined || codigo === null || codigo === '') return '';
+    
+    let strCodigo = String(codigo).trim();
+    strCodigo = strCodigo.replace(/^['"]|['"]$/g, '');
+    
+    if (strCodigo === '') return '';
+    
+    const mapeamentoCST = {
+      '0': '000', '00': '000', '000': '000',
+      '20': '020', '020': '020',
+      '40': '040', '040': '040',
+      '41': '041', '041': '041',
+      '60': '060', '060': '060'
+    };
+    
+    if (mapeamentoCST[strCodigo]) {
+      return mapeamentoCST[strCodigo];
+    }
+    
+    if (/^\d+$/.test(strCodigo)) {
+      if (strCodigo.length === 1) return '00' + strCodigo;
+      if (strCodigo.length === 2) return '0' + strCodigo;
+      if (strCodigo.length === 3) return strCodigo;
+      if (strCodigo.length > 3) return strCodigo.substring(0, 3);
+    }
+    
+    return strCodigo;
+  }
+  
+  function deveFormatarCST(nomeCampo) {
+    return nomeCampo === 'CST' || nomeCampo.toUpperCase() === 'CST';
+  }
+  
+  // ============================================
+  // VERIFICA SE UM CAMPO EXISTE NA PLANILHA
+  // ============================================
+  function campoExisteNaPlanilha(nomeCampo) {
+    return headers.some(h => h.toUpperCase() === nomeCampo.toUpperCase());
+  }
+  
+  // ============================================
+  // OBTÉM VALORES DE ALÍQUOTA PARA UMA COMBINAÇÃO
+  // ============================================
+  function getAliquotasPorCombinacao(ibscbs, classtrib) {
+    // Normalizar valores
+    const ibs = String(ibscbs || '').trim();
+    const cls = String(classtrib || '').trim();
+    
+    // Tentar combinação exata
+    const key = `${ibs}|${cls}`;
+    if (ALIQUOTAS_MAP[key]) {
+      return ALIQUOTAS_MAP[key];
+    }
+    
+    // Tentar combinação com CODCST_IBSCBS apenas (caso genérico)
+    const genericKey = `${ibs}|*`;
+    // Não temos genérico no mapa, então retorna null
+    return null;
+  }
+  
+  // ============================================
+  // ANÁLISE DA PLANILHA
+  // ============================================
+  function analisarPlanilha() {
+    planilhaStats.totalRegistros = excelData.length;
+    planilhaStats.camposEncontrados = [...headers];
+    planilhaStats.temClasstrib = headers.some(h => h.toUpperCase() === 'CODCST_CLASSTRIB');
+    planilhaStats.temIbscbs = headers.some(h => h.toUpperCase() === 'CODCST_IBSCBS');
+    
+    // Verificar quais campos de alíquota estão ausentes
+    planilhaStats.camposAusentes = CAMPOS_ALIQUOTA.filter(campo => !campoExisteNaPlanilha(campo));
+    
+    // Mostrar estatísticas
+    const statsPanel = document.getElementById('statsPanel');
+    statsPanel.style.display = 'block';
+    statsPanel.innerHTML = `
+      📊 <strong>Análise da planilha:</strong><br>
+      • Total de registros: <span>${planilhaStats.totalRegistros}</span><br>
+      • Campos encontrados: <span>${planilhaStats.camposEncontrados.length}</span><br>
+      • CODCST_IBSCBS presente: <span>${planilhaStats.temIbscbs ? '✅ Sim' : '❌ Não'}</span><br>
+      • CODCST_CLASSTRIB presente: <span>${planilhaStats.temClasstrib ? '✅ Sim' : '❌ Não'}</span><br>
+      ${planilhaStats.camposAusentes.length > 0 ? `• Campos de alíquota ausentes: <span style="color: #dc2626;">${planilhaStats.camposAusentes.length} (serão preenchidos automaticamente)</span>` : '• Todos os campos de alíquota estão presentes ✅'}
+    `;
+    
+    // Atualizar estado do toggle de sincronização
+    const syncToggle = document.getElementById('enableAutoFieldsToggle');
+    if (planilhaStats.temIbscbs) {
+      syncToggle.disabled = false;
+      syncToggle.title = 'Sincronização disponível';
+    } else {
+      syncToggle.disabled = true;
+      syncToggle.checked = false;
+      syncToggle.title = '❌ CODCST_IBSCBS não encontrado na planilha';
+      document.getElementById('autoFieldsInfo').style.display = 'none';
+    }
+  }
+  
+  // ============================================
+  // FUNÇÃO PARA OBTER VALOR DO CAMPO NA PLANILHA
+  // ============================================
+  function getValorCampo(row, campoNome) {
+    let colIndex = headers.findIndex(h => h.toUpperCase() === campoNome.toUpperCase());
+    if (colIndex === -1) return undefined;
+    
+    let value = row[colIndex];
+    if (value === undefined && typeof row === 'object') value = row[headers[colIndex]];
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+    return undefined;
+  }
+  
+  // ============================================
+  // VALIDAÇÃO DO NOME DA TABELA
+  // ============================================
+  function validarNomeTabela() {
+    const nomeTabela = tableNameInput.value.trim();
+    if (nomeTabela === '') {
+      tableNameInput.classList.add('error-input');
+      return false;
+    }
+    tableNameInput.classList.remove('error-input');
+    return true;
+  }
+  
+  // ============================================
+  // ELEMENTOS DO DOM
+  // ============================================
+  
+  const uploadArea = document.getElementById('uploadArea');
+  const fileInput = document.getElementById('fileInput');
+  const tableInfoDiv = document.getElementById('tableInfo');
+  const autoFieldsInfo = document.getElementById('autoFieldsInfo');
+  const enableAutoFieldsToggle = document.getElementById('enableAutoFieldsToggle');
+  const setFieldsDiv = document.getElementById('setFields');
+  const whereFieldsDiv = document.getElementById('whereFields');
+  const generateBtn = document.getElementById('generateBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const sqlOutput = document.getElementById('sqlOutput');
+  const sqlCounter = document.getElementById('sqlCounter');
+  const statusDiv = document.getElementById('statusMsg');
+  const selectAllSet = document.getElementById('selectAllSet');
+  const selectAllWhere = document.getElementById('selectAllWhere');
+  const tableNameInput = document.getElementById('tableNameInput');
+
+  // ============================================
+  // EVENTOS DE UPLOAD
+  // ============================================
+  
+  uploadArea.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fileInput.click();
+  });
+  
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      originalFileName = file.name.replace(/\.(xlsx|xls|csv)$/i, '');
+      processFile(file);
+      fileInput.value = '';
+    }
+  });
+  
+  uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    uploadArea.classList.add('dragover');
+  });
+  
+  uploadArea.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    uploadArea.classList.remove('dragover');
+  });
+  
+  uploadArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    uploadArea.classList.remove('dragover');
+    
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      if (file.name.match(/\.(xlsx|xls|csv)$/i)) {
+        originalFileName = file.name.replace(/\.(xlsx|xls|csv)$/i, '');
+        processFile(file);
+      } else {
+        showStatus('error', '❌ Por favor, selecione um arquivo Excel (.xlsx, .xls) ou CSV');
+      }
+    }
+  });
+  
+  document.body.addEventListener('dragover', (e) => { e.preventDefault(); });
+  document.body.addEventListener('drop', (e) => { e.preventDefault(); });
+
+  function processFile(file) {
+    console.log('Processando arquivo:', file.name);
+    showStatus('info', '📂 Processando arquivo...');
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        
+        // Ler tudo como texto
+        const jsonData = XLSX.utils.sheet_to_json(firstSheet, { 
+          header: 1, 
+          defval: '',
+          raw: false
+        });
+        
+        if (jsonData.length < 2) {
+          showStatus('error', 'A planilha precisa ter pelo menos cabeçalho e uma linha de dados');
+          return;
+        }
+        
+        // Headers - manter nomes originais sem duplicatas
+        const rawHeaders = jsonData[0].map(h => String(h || '').trim()).filter(h => h !== '');
+        const headerMap = {};
+        headers = [];
+        
+        rawHeaders.forEach(h => {
+          if (!headerMap[h.toUpperCase()]) {
+            headerMap[h.toUpperCase()] = true;
+            headers.push(h);
+          }
+        });
+        
+        // Dados como texto
+        excelData = [];
+        for (let i = 1; i < jsonData.length; i++) {
+          const row = jsonData[i];
+          const hasData = row.some(cell => cell !== undefined && cell !== null && String(cell).trim() !== '');
+          if (hasData) {
+            const processedRow = [];
+            for (let j = 0; j < headers.length; j++) {
+              let colIndex = rawHeaders.findIndex(h => h.toUpperCase() === headers[j].toUpperCase());
+              if (colIndex === -1) {
+                processedRow.push('');
+              } else {
+                let value = row[colIndex];
+                if (value === undefined || value === null) {
+                  processedRow.push('');
+                } else {
+                  processedRow.push(String(value).trim());
+                }
+              }
+            }
+            excelData.push(processedRow);
+          }
+        }
+        
+        if (headers.length === 0) {
+          showStatus('error', 'Nenhum cabeçalho encontrado na planilha');
+          return;
+        }
+        
+        console.log('Headers encontrados (únicos):', headers);
+        console.log('Total de registros:', excelData.length);
+        
+        if (originalFileName && (!currentTableName || currentTableName === 'produtos')) {
+          const suggestedName = originalFileName.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+          if (suggestedName && suggestedName !== '') {
+            tableNameInput.value = suggestedName;
+            currentTableName = suggestedName;
+          }
+        }
+        
+        tableInfoDiv.innerHTML = `📊 Arquivo: <strong>${escapeHtml(file.name)}</strong> | ${excelData.length} registros | ${headers.length} campos únicos<br><span style="font-size:0.75rem;">✅ Todas as células foram lidas como TEXTO</span>`;
+        tableInfoDiv.style.display = 'block';
+        
+        analisarPlanilha();
+        renderFieldSelectors();
+        
+        showStatus('success', `✅ Arquivo carregado! ${excelData.length} registros encontrados.`);
+        generatedSQLs = [];
+        sqlOutput.innerHTML = '-- Nenhum SQL gerado ainda --';
+        sqlCounter.textContent = '0 comandos gerados';
+        
+      } catch (error) {
+        console.error('Erro ao processar arquivo:', error);
+        showStatus('error', '❌ Erro ao processar o arquivo. Verifique se é um Excel válido.');
+      }
+    };
+    
+    reader.onerror = function() {
+      showStatus('error', '❌ Erro ao ler o arquivo');
+    };
+    
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderFieldSelectors() {
+    setFieldsDiv.innerHTML = '';
+    if (headers.length === 0) {
+      setFieldsDiv.innerHTML = `
+        <div class="empty-fields-message">
+          <span>📂</span>
+          Nenhum campo disponível<br>
+          <small style="color: #94a3b8;">Carregue a planilha para ver os campos</small>
+        </div>
+      `;
+      return;
+    }
+    
+    // Verificar se a sincronização está ativa
+    const syncEnabled = enableAutoFieldsToggle.checked;
+    const camposAusentes = planilhaStats.camposAusentes || [];
+    
+    headers.forEach(header => {
+      const div = document.createElement('div');
+      div.className = 'field-checkbox';
+      
+      let labelHtml = escapeHtml(header);
+      // Marcar campos que serão preenchidos automaticamente
+      if (syncEnabled && camposAusentes.some(c => c.toUpperCase() === header.toUpperCase())) {
+        labelHtml += ` <span class="auto-fill-badge">auto</span>`;
+      }
+      
+      div.innerHTML = `
+        <input type="checkbox" class="set-checkbox" value="${escapeHtml(header)}" id="set_${escapeHtml(header)}">
+        <label for="set_${escapeHtml(header)}">${labelHtml}</label>
+      `;
+      setFieldsDiv.appendChild(div);
+    });
+    
+    whereFieldsDiv.innerHTML = '';
+    headers.forEach(header => {
+      const div = document.createElement('div');
+      div.className = 'field-checkbox';
+      div.innerHTML = `
+        <input type="checkbox" class="where-checkbox" value="${escapeHtml(header)}" id="where_${escapeHtml(header)}">
+        <label for="where_${escapeHtml(header)}">${escapeHtml(header)}</label>
+      `;
+      whereFieldsDiv.appendChild(div);
+    });
+    
+    // Selecionar campos padrão para WHERE
+    const defaultWhereFields = ['PROD_COD', 'CODEMP', 'CAT_COD'];
+    document.querySelectorAll('.where-checkbox').forEach(cb => {
+      if (defaultWhereFields.some(f => cb.value.toUpperCase() === f)) {
+        cb.checked = true;
+      }
+    });
+    
+    // Selecionar campos importantes para SET
+    const defaultSetFields = ['ALIQUOTA', 'CST', 'NCM', 'CEST', 'CODNATOPERACAOSAI', 'CSTPISCOFINSSAI', 'CODCST_CLASSTRIB', 'CODCST_IBSCBS'];
+    document.querySelectorAll('.set-checkbox').forEach(cb => {
+      if (defaultSetFields.some(f => cb.value.toUpperCase() === f)) {
+        cb.checked = true;
+      }
+    });
+    
+    // Se sincronização estiver ativa, marcar campos de alíquota ausentes
+    if (enableAutoFieldsToggle.checked) {
+      const camposAusentes = planilhaStats.camposAusentes || [];
+      document.querySelectorAll('.set-checkbox').forEach(cb => {
+        if (camposAusentes.some(c => c.toUpperCase() === cb.value.toUpperCase())) {
+          cb.checked = true;
+          cb.disabled = false;
+        }
+      });
+    }
+    
+    updateSelectAllStates();
+  }
+
+  selectAllSet.addEventListener('change', (e) => {
+    document.querySelectorAll('.set-checkbox').forEach(cb => cb.checked = e.target.checked);
+  });
+  
+  selectAllWhere.addEventListener('change', (e) => {
+    document.querySelectorAll('.where-checkbox').forEach(cb => cb.checked = e.target.checked);
+  });
+
+  enableAutoFieldsToggle.addEventListener('change', (e) => {
+    const temIbscbs = planilhaStats.temIbscbs;
+    const temClasstrib = planilhaStats.temClasstrib;
+    const camposAusentes = planilhaStats.camposAusentes || [];
+    
+    if (e.target.checked) {
+      if (temIbscbs) {
+        let msg = '✅ Sincronização automática ativada. ';
+        msg += 'CODCST_CLASSTRIB será atualizado com CODCST_IBSCBS. ';
+        if (camposAusentes.length > 0) {
+          msg += `📌 ${camposAusentes.length} campo(s) de alíquota serão preenchidos automaticamente.`;
+        } else {
+          msg += '✅ Todos os campos de alíquota já estão presentes na planilha.';
+        }
+        showStatus('success', msg);
+        
+        // Re-renderizar para mostrar badges de auto-fill
+        renderFieldSelectors();
+      } else {
+        showStatus('warning', '⚠️ A planilha não contém CODCST_IBSCBS. A sincronização não será possível.');
+        e.target.checked = false;
+        autoFieldsInfo.style.display = 'none';
+      }
+    } else {
+      showStatus('info', '⚠️ Sincronização automática desativada.');
+      renderFieldSelectors();
+    }
+  });
+  
+  tableNameInput.addEventListener('input', (e) => {
+    currentTableName = e.target.value;
+    validarNomeTabela();
+    if (generatedSQLs.length > 0) {
+      showStatus('warning', '⚠️ O nome da tabela foi alterado. Regenere os SQLs para aplicar.');
+    }
+  });
+  
+  tableNameInput.addEventListener('blur', () => {
+    validarNomeTabela();
+  });
+
+  function getSelectedSetFields() {
+    const selected = [];
+    document.querySelectorAll('.set-checkbox:checked').forEach(cb => selected.push(cb.value));
+    return selected;
+  }
+
+  function getSelectedWhereFields() {
+    const selected = [];
+    document.querySelectorAll('.where-checkbox:checked').forEach(cb => selected.push(cb.value));
+    return selected;
+  }
+
+  function formatValue(value) {
+    if (value === undefined || value === null || value === '') return 'NULL';
+    let strValue = String(value).trim();
+    if (strValue === '') return 'NULL';
+    return `'${strValue.replace(/'/g, "''")}'`;
+  }
+
+  function escapeIdentifier(identifier) {
+    if (identifier.match(/[^a-zA-Z0-9_]/)) {
+      return `\`${identifier.replace(/`/g, '``')}\``;
+    }
+    return identifier;
+  }
+
+  function updateSelectAllStates() {
+    const setCheckboxes = document.querySelectorAll('.set-checkbox');
+    const whereCheckboxes = document.querySelectorAll('.where-checkbox');
+    if (setCheckboxes.length) {
+      selectAllSet.checked = Array.from(setCheckboxes).every(cb => cb.checked);
+    }
+    if (whereCheckboxes.length) {
+      selectAllWhere.checked = Array.from(whereCheckboxes).every(cb => cb.checked);
+    }
+  }
+
+  // ============================================
+  // GERAÇÃO DE SQL - COM PREENCHIMENTO AUTOMÁTICO
+  // ============================================
+  
+  async function generateSQL() {
+    if (isGenerating) {
+      showStatus('warning', '⏳ Aguarde, já está gerando...');
+      return;
+    }
+    
+    const nomeTabela = tableNameInput.value.trim();
+    if (nomeTabela === '') {
+      showStatus('error', '❌ O nome da tabela não pode estar vazio. Informe um nome para a tabela.');
+      tableNameInput.classList.add('error-input');
+      tableNameInput.focus();
+      return;
+    }
+    
+    currentTableName = nomeTabela;
+    tableNameInput.classList.remove('error-input');
+    
+    const whereFields = getSelectedWhereFields();
+    let setFields = getSelectedSetFields();
+    
+    if (whereFields.length === 0) {
+      showStatus('error', '❌ Selecione pelo menos um campo para o WHERE (ex: PROD_COD, CODEMP, CAT_COD)');
+      return;
+    }
+    
+    if (excelData.length === 0) {
+      showStatus('error', '❌ Nenhum dado encontrado. Carregue a planilha primeiro.');
+      return;
+    }
+    
+    // Verificar se os campos selecionados existem na planilha
+    const camposInexistentes = [];
+    for (const field of [...setFields, ...whereFields]) {
+      if (!campoExisteNaPlanilha(field)) {
+        camposInexistentes.push(field);
+      }
+    }
+    
+    if (camposInexistentes.length > 0) {
+      showStatus('error', `❌ Os seguintes campos NÃO existem na planilha: ${camposInexistentes.join(', ')}. Remova-os da seleção.`);
+      return;
+    }
+    
+    const syncEnabled = enableAutoFieldsToggle.checked;
+    const temIbscbs = planilhaStats.temIbscbs;
+    const temClasstrib = planilhaStats.temClasstrib;
+    const camposAusentes = planilhaStats.camposAusentes || [];
+    
+    isGenerating = true;
+    generateBtn.disabled = true;
+    generateBtn.innerHTML = '⏳ Gerando SQLs...';
+    
+    try {
+      const sqlCommands = [];
+      let cstFormatCount = 0;
+      let syncCount = 0;
+      let autoFillCount = 0;
+      let registrosIgnorados = 0;
+      
+      for (let i = 0; i < excelData.length; i++) {
+        const row = excelData[i];
+        const setClauses = [];
+        const whereClauses = [];
+        const processedFields = new Set();
+        const camposAutoPreenchidos = [];
+        
+        // Processar campos SET
+        for (const field of setFields) {
+          if (!campoExisteNaPlanilha(field)) {
+            console.warn(`⚠️ Campo "${field}" não existe na planilha. Ignorando.`);
+            continue;
+          }
+          
+          const fieldUpper = field.toUpperCase();
+          if (processedFields.has(fieldUpper)) continue;
+          
+          let valorFinal = getValorCampo(row, field);
+          
+          // Se o campo é de alíquota e está ausente na planilha, tentar preencher automaticamente
+          if (syncEnabled && camposAusentes.some(c => c.toUpperCase() === fieldUpper)) {
+            const ibscbs = getValorCampo(row, 'CODCST_IBSCBS');
+            const classtrib = getValorCampo(row, 'CODCST_CLASSTRIB');
+            
+            if (ibscbs && classtrib) {
+              const aliquotas = getAliquotasPorCombinacao(ibscbs, classtrib);
+              if (aliquotas && aliquotas[field] !== undefined) {
+                valorFinal = aliquotas[field];
+                camposAutoPreenchidos.push(field);
+              }
+            }
+          }
+          
+          if (valorFinal !== undefined && valorFinal !== null && valorFinal !== '') {
+            if (deveFormatarCST(field)) {
+              const originalValue = valorFinal;
+              valorFinal = formatarCST(valorFinal);
+              if (originalValue !== valorFinal && originalValue !== '') {
+                cstFormatCount++;
+              }
+            }
+            setClauses.push(`${escapeIdentifier(field)} = ${formatValue(valorFinal)}`);
+            processedFields.add(fieldUpper);
+          }
+        }
+        
+        // Sincronização: CODCST_CLASSTRIB = CODCST_IBSCBS
+        if (syncEnabled && temIbscbs) {
+          const valorIbscbs = getValorCampo(row, 'CODCST_IBSCBS');
+          if (valorIbscbs !== undefined && valorIbscbs !== null && valorIbscbs !== '') {
+            const classtribProcessado = processedFields.has('CODCST_CLASSTRIB');
+            const classtribJaAdicionado = setClauses.some(clause => clause.includes('CODCST_CLASSTRIB'));
+            
+            if (!classtribProcessado && !classtribJaAdicionado) {
+              setClauses.push(`${escapeIdentifier('CODCST_CLASSTRIB')} = ${formatValue(valorIbscbs)}`);
+              syncCount++;
+            }
+          }
+        }
+        
+        // Processar campos WHERE
+        for (const field of whereFields) {
+          if (!campoExisteNaPlanilha(field)) {
+            console.warn(`⚠️ Campo "${field}" não existe na planilha. Ignorando.`);
+            continue;
+          }
+          
+          let valorFinal = getValorCampo(row, field);
+          
+          if (valorFinal !== undefined && valorFinal !== null && valorFinal !== '') {
+            if (deveFormatarCST(field)) {
+              valorFinal = formatarCST(valorFinal);
+            }
+            whereClauses.push(`${escapeIdentifier(field)} = ${formatValue(valorFinal)}`);
+          }
+        }
+        
+        if (setClauses.length > 0 && whereClauses.length > 0) {
+          sqlCommands.push(`UPDATE ${escapeIdentifier(currentTableName)} SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')};`);
+          if (camposAutoPreenchidos.length > 0) {
+            autoFillCount++;
+          }
+        } else {
+          registrosIgnorados++;
+        }
+      }
+      
+      if (sqlCommands.length === 0) {
+        showStatus('error', '❌ Nenhum SQL foi gerado. Verifique se os campos selecionados existem na planilha e contêm dados.');
+        return;
+      }
+      
+      generatedSQLs = sqlCommands;
+      sqlOutput.innerHTML = escapeHtml(sqlCommands.join('\n\n'));
+      sqlCounter.textContent = `${sqlCommands.length} comandos gerados`;
+      
+      let formatMsg = '';
+      if (cstFormatCount > 0) {
+        formatMsg += ` 🔧 ${cstFormatCount} CST(s) formatados (0→000, 20→020, 40→040, 41→041, 60→060).`;
+      }
+      if (syncCount > 0) {
+        formatMsg += ` 📌 ${syncCount} registro(s) com CODCST_CLASSTRIB sincronizado com CODCST_IBSCBS.`;
+      }
+      if (autoFillCount > 0) {
+        formatMsg += ` 📌 ${autoFillCount} registro(s) com campos de alíquota preenchidos automaticamente.`;
+      }
+      if (registrosIgnorados > 0) {
+        formatMsg += ` ⚠️ ${registrosIgnorados} registro(s) ignorados (sem dados nos campos selecionados).`;
+      }
+      
+      showStatus('success', `✅ ${sqlCommands.length} UPDATE gerados para "${currentTableName}"!${formatMsg}`);
+      
+      console.log('\n========== RESUMO DA GERAÇÃO ==========');
+      console.log(`Total de registros: ${excelData.length}`);
+      console.log(`Comandos SQL gerados: ${sqlCommands.length}`);
+      console.log(`Registros ignorados: ${registrosIgnorados}`);
+      console.log(`Sincronização: ${syncEnabled ? 'ATIVADA' : 'DESATIVADA'}`);
+      if (syncEnabled) {
+        console.log(`  → Registros sincronizados: ${syncCount}`);
+        console.log(`  → Registros com auto-fill: ${autoFillCount}`);
+        console.log(`  → Campos de alíquota ausentes: ${camposAusentes.length}`);
+      }
+      console.log('Campos SET utilizados:', setFields);
+      console.log('Campos WHERE utilizados:', whereFields);
+      console.log('========================================\n');
+      
+    } catch (error) {
+      console.error('Erro ao gerar SQL:', error);
+      showStatus('error', '❌ Erro ao gerar SQLs: ' + error.message);
+    } finally {
+      isGenerating = false;
+      generateBtn.disabled = false;
+      generateBtn.innerHTML = '🚀 Gerar UPDATE SQL';
+    }
+  }
+
+  function copySQLs() {
+    if (generatedSQLs.length === 0) {
+      showStatus('error', '❌ Nenhum SQL gerado para copiar');
+      return;
+    }
+    navigator.clipboard.writeText(generatedSQLs.join('\n\n')).then(() => {
+      showStatus('success', '📋 SQLs copiados para a área de transferência!');
+    }).catch(() => {
+      showStatus('error', '❌ Erro ao copiar SQLs');
+    });
+  }
+
+  function exportSQLs() {
+    if (generatedSQLs.length === 0) {
+      showStatus('error', '❌ Nenhum SQL gerado para exportar');
+      return;
+    }
+    
+    let baseFileName = originalFileName || currentTableName;
+    baseFileName = baseFileName.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    
+    const blob = new Blob([generatedSQLs.join('\n\n')], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${baseFileName}_update.sql`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus('success', '💾 SQLs exportados com sucesso!');
+  }
+
+  function clearAll() {
+    generatedSQLs = [];
+    sqlOutput.innerHTML = '-- Nenhum SQL gerado ainda --';
+    sqlCounter.textContent = '0 comandos gerados';
+    
+    const pkFields = ['PROD_COD', 'CODEMP', 'CAT_COD'];
+    document.querySelectorAll('.set-checkbox').forEach(cb => {
+      cb.checked = !pkFields.some(f => cb.value.toUpperCase() === f);
+    });
+    document.querySelectorAll('.where-checkbox').forEach(cb => {
+      cb.checked = pkFields.some(f => cb.value.toUpperCase() === f);
+    });
+    selectAllSet.checked = false;
+    selectAllWhere.checked = false;
+    enableAutoFieldsToggle.checked = false;
+    autoFieldsInfo.style.display = 'none';
+    
+    if (originalFileName) {
+      tableNameInput.value = originalFileName.replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+    } else {
+      tableNameInput.value = 'produtos';
+    }
+    currentTableName = tableNameInput.value;
+    tableNameInput.classList.remove('error-input');
+    showStatus('info', '🔄 Configurações resetadas. Selecione os campos desejados.');
+  }
+
+  function showStatus(type, message) {
+    statusDiv.className = `status ${type}`;
+    statusDiv.innerHTML = message;
+    if (type !== 'error') {
+      setTimeout(() => {
+        if (statusDiv.innerHTML === message) {
+          statusDiv.className = 'status info';
+          statusDiv.innerHTML = '⚡ Configure o nome da tabela, os campos e clique em "Gerar UPDATE SQL"';
+        }
+      }, 6000);
+    }
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // ============================================
+  // INICIALIZAÇÃO
+  // ============================================
+  
+  generateBtn.addEventListener('click', generateSQL);
+  copyBtn.addEventListener('click', copySQLs);
+  exportBtn.addEventListener('click', exportSQLs);
+  clearBtn.addEventListener('click', clearAll);
+  
+  document.addEventListener('change', (e) => {
+    if (e.target.classList && (e.target.classList.contains('set-checkbox') || e.target.classList.contains('where-checkbox'))) {
+      updateSelectAllStates();
+    }
+  });
+  
+  enableAutoFieldsToggle.checked = false;
+  autoFieldsInfo.style.display = 'none';
+  
+  console.log('✅ v5.3 - COM PREENCHIMENTO AUTOMÁTICO DE ALÍQUOTAS');
+  console.log('   - Campos padrão para WHERE: PROD_COD, CODEMP, CAT_COD');
+  console.log('   - Sincronização: CODCST_CLASSTRIB = CODCST_IBSCBS');
+  console.log('   - Auto-fill: campos de alíquota preenchidos baseado na combinação CODCST_IBSCBS/CODCST_CLASSTRIB');
+  console.log('   - Apenas campos existentes na planilha são usados');
+</script>
+</body>
+</html>
